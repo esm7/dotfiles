@@ -51,6 +51,10 @@ if has("nvim")
 		\ tnoremap <buffer> <C-k> <C-\><C-n><C-w>k |
 		\ tnoremap <buffer> <C-l> <C-\><C-n><C-w>l |
 		\ endif
+	" netrw maps <C-h>/<C-l> buffer-locally (hide-edit/refresh), shadowing the
+	" navigator's global mappings. Re-assert them so split nav works in netrw too.
+	autocmd FileType netrw nnoremap <buffer> <silent> <C-h> :KittyNavigateLeft<CR>
+	autocmd FileType netrw nnoremap <buffer> <silent> <C-l> :KittyNavigateRight<CR>
 
 	" Completions
 	"Plug 'echasnovski/mini.completion'

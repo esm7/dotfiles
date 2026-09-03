@@ -166,11 +166,16 @@ echo "Forking to update dotfiles, log will be at ~/dotbot.log"
 eval "$RUN_AFTER_ZSH_STARTUP"
 
 
+# This only reaches interactive shells, here and on remote servers. On the laptop the
+# graphical session is served separately by .config/environment.d/10-path.conf (in the
+# dotfiles-laptop repo), because sway runs as a systemd user service and so never
+# sources this file. Keep the two in sync when adding a path.
 export PATH="$HOME/.local/bin:$HOME/.yarn/bin:$HOME/.config/yarn/global/node_modules/.bin:$PATH"
 
 export PIPENV_VENV_IN_PROJECT=1
 
 # Added by LM Studio CLI (lms)
+# Laptop graphical session: also listed in .config/environment.d/10-path.conf.
 export PATH="$PATH:/home/erez/.cache/lm-studio/bin"
 
 # To be installed by the distro package manager
