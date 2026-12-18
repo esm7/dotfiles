@@ -41,9 +41,24 @@ let mapleader=" "
 if has("nvim")
 	Plug 'neovim/nvim-lspconfig'
 
-	" Vim-Kitty split navigation - handles C-h/j/k/l for split navigation
+	" Split navigation - one set of C-h/j/k/l across vim splits and whatever
+	" multiplexer surrounds vim. Which one it is cannot change during the
+	" process's life, so it is picked once, here:
+	"   inside a herdr pane ($HERDR_PANE_ID) -> vim-herdr-navigation
+	"   otherwise                            -> vim-kitty-navigator
 	" https://github.com/knubie/vim-kitty-navigator
+	" https://github.com/paulbkim-dev/vim-herdr-navigation
 	Plug 'knubie/vim-kitty-navigator', {'do': 'cp ./*.py ~/.config/kitty/'}
+	if !empty($HERDR_PANE_ID)
+		" vim-herdr-navigation owns C-h/j/k/l inside a herdr pane. Its nvim
+		" half maps unconditionally and degrades to a bare wincmd outside
+		" herdr, so it must only ever be loaded under this guard.
+		let g:kitty_navigator_no_mappings = 1
+		let s:herdr_nav = split(glob('~/.config/herdr/plugins/github/vim-herdr-navigation-*/editor/nvim.lua'), "\n")
+		if len(s:herdr_nav) && filereadable(s:herdr_nav[0])
+			execute 'luafile' s:herdr_nav[0]
+		endif
+	endif
 	" Terminal mode navigation with Ctrl+h/j/k/l (excluding fzf popups)
 	autocmd TermOpen * if @% !~# 'fzf' && @% !~# 'FZF' |
 		\ tnoremap <buffer> <C-h> <C-\><C-n><C-w>h |
@@ -52,9 +67,26 @@ if has("nvim")
 		\ tnoremap <buffer> <C-l> <C-\><C-n><C-w>l |
 		\ endif
 	" netrw maps <C-h>/<C-l> buffer-locally (hide-edit/refresh), shadowing the
-	" navigator's global mappings. Re-assert them so split nav works in netrw too.
-	autocmd FileType netrw nnoremap <buffer> <silent> <C-h> :KittyNavigateLeft<CR>
-	autocmd FileType netrw nnoremap <buffer> <silent> <C-l> :KittyNavigateRight<CR>
+	" navigators' global mappings. Re-assert them with a dispatcher that picks
+	" the surrounding multiplexer the same way. The logic is duplicated here
+	" because both navigators keep their move functions script-local.
+	function! s:SplitNavigate(wincmd, dir) abort
+		let l:prev = winnr()
+		execute 'wincmd ' . a:wincmd
+		if winnr() != l:prev
+			return
+		endif
+		if !empty($HERDR_PANE_ID)
+			let l:herdr = empty($HERDR_BIN_PATH) ? 'herdr' : $HERDR_BIN_PATH
+			call system(shellescape(l:herdr) . ' pane focus --direction '
+				\ . shellescape(a:dir) . ' --pane ' . shellescape($HERDR_PANE_ID))
+		else
+			let l:neighbor = {'left': 'left', 'down': 'bottom', 'up': 'top', 'right': 'right'}
+			call system('kitty @ focus-window --match neighbor:' . l:neighbor[a:dir])
+		endif
+	endfunction
+	autocmd FileType netrw nnoremap <buffer> <silent> <C-h> :call <SID>SplitNavigate('h', 'left')<CR>
+	autocmd FileType netrw nnoremap <buffer> <silent> <C-l> :call <SID>SplitNavigate('l', 'right')<CR>
 
 	" Completions
 	"Plug 'echasnovski/mini.completion'
